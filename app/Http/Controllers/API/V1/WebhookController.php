@@ -135,11 +135,16 @@ class WebhookController extends Controller
             // ✅ Optional: Verify webhook signature
             $signature = $request->header('X-Signature');
             if ($signature !== config('webhook.secret')) {
+                Log::channel('webhook')->warning('individualReceive: invalid signature', [
+                    'received' => $signature,
+                    'ip'       => $request->ip(),
+                ]);
                 return response()->json(['error' => 'Invalid signature'], 401);
             }
 
             // ✅ Log raw data for debugging
             Log::info('Webhook received:', $request->all());
+            Log::channel('webhook')->info('individualReceive: webhook received', $request->all());
 
             /* ----------------------------------------------------
              * ✅ 2. Parse JSON payload
@@ -149,12 +154,14 @@ class WebhookController extends Controller
 
             if (!is_array($data)) {
                 Log::warning('Webhook invalid payload: data is not an array', ['payload' => $payload]);
+                Log::channel('webhook')->warning('individualReceive: payload is not an array', ['payload' => $payload]);
                 return response()->json(['error' => 'Invalid payload format'], 422);
             }
 
             $username = $data['userName'] ?? null;
 
             if (empty($username)) {
+                Log::channel('webhook')->warning('individualReceive: username missing', ['payload' => $payload]);
                 return response()->json(['error' => 'Username missing'], 422);
             }
 
@@ -212,6 +219,12 @@ class WebhookController extends Controller
              * ✅ 4. One fast upsert (no "exists" check)
              * ---------------------------------------------------- */
             $affected = $user->wasRecentlyCreated ? 'inserted' : 'updated';
+
+            Log::channel('webhook')->info('individualReceive: client saved', [
+                'username'  => $username,
+                'client_id' => $user->id,
+                'action'    => $affected,
+            ]);
             /* ----------------------------------------------------
              * ✅ 5. Send WhatsApp only if new insert
              * ---------------------------------------------------- */
@@ -275,6 +288,11 @@ class WebhookController extends Controller
 
         } catch (Exception $e) {
             Log::error('Webhook error', ['error' => $e->getMessage()]);
+            Log::channel('webhook')->error('individualReceive: exception', [
+                'error' => $e->getMessage(),
+                'file'  => $e->getFile(),
+                'line'  => $e->getLine(),
+            ]);
             DB::disconnect();
             gc_collect_cycles();
 
