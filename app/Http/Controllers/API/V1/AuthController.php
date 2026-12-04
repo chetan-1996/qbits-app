@@ -323,38 +323,44 @@ class AuthController extends BaseController
 
             $webhookUrl = rtrim(env('APP_URL'), '/') . "/api/" . config('app.api_version') . "/webhook/individual";
 
-            Log::info('About to call webhook', ['url' => $webhookUrl, 'server_flg' => $server_flg]);
+            $webhookPayload = [
+                'server_flag'         => $server_flg,
+                "userName"            => $validated['user_id'],
+                "password"            => $validated['password'],
+                "phone"               => $validated['whatsapp_no'],
+                "collector"           => $validated['wifi_serial_number'],
+                "dongle_no"           => $dongle_no,
+                "plantName"           => $validated['home_name'],
+                "invertertype"        => $validated['inverter_serial_number'],
+                "cityname"            => $validated['city_name'],
+                "longitude"           => $validated['longitude'],
+                "latitude"            => $validated['latitude'],
+                "gmt"                 => $validated['time_zone'],
+                "plantType"           => $validated['station_type'],
+                "mobile_device_token" => "",
+                "company_code"        => $validated['company_code'],
+                "iSerial"             => "",
+                "QQ"                  => "",
+                "email"               => $isTpLink ? ($validated['email'] ?? "") : "",
+                "parent"              => "",
+                // "azimuth"             => $validated['azimuth'] ?? null,
+                // "tilt"                => $validated['tilt'] ?? null,
+                // "no_of_panel"         => $validated['no_of_panel'] ?? null,
+                // "panel_watt_peak"     => $validated['panel_watt_peak'] ?? null,
+            ];
+
+            Log::channel('webhook')->info('About to call webhook', [
+                'url'     => $webhookUrl,
+                'payload' => $webhookPayload,
+            ]);
 
             try {
                 $response = $http->timeout(30)->withHeaders([
                     'X-Signature'      => "eyJhbGciOi3nMiGM6H9FNFUROf3wh7SmQ30"
-                ])->withBody(json_encode([
-                    'server_flag'         => $server_flg,
-                    "userName"            => $validated['user_id'],
-                    "password"            => $validated['password'],
-                    "phone"               => $validated['whatsapp_no'],
-                    "collector"           => $validated['wifi_serial_number'],
-                    "dongle_no"           => $dongle_no,
-                    "plantName"           => $validated['home_name'],
-                    "invertertype"        => $validated['inverter_serial_number'],
-                    "cityname"            => $validated['city_name'],
-                    "longitude"           => $validated['longitude'],
-                    "latitude"            => $validated['latitude'],
-                    "gmt"                 => $validated['time_zone'],
-                    "plantType"           => $validated['station_type'],
-                    "mobile_device_token" => "",
-                    "company_code"        => $validated['company_code'],
-                    "iSerial"             => "",
-                    "QQ"                  => "",
-                    "email"               => $isTpLink ? ($validated['email'] ?? "") : "",
-                    "parent"              => "",
-                    // "azimuth"             => $validated['azimuth'] ?? null,
-                    // "tilt"                => $validated['tilt'] ?? null,
-                    // "no_of_panel"         => $validated['no_of_panel'] ?? null,
-                    // "panel_watt_peak"     => $validated['panel_watt_peak'] ?? null,
-                ]), 'application/json')->post($webhookUrl);
+                ])->withBody(json_encode($webhookPayload), 'application/json')->post($webhookUrl);
 
-                Log::info('Webhook response received', [
+                Log::channel('webhook')->info('Webhook response received', [
+                    'username' => $validated['user_id'],
                     'status' => $response->status(),
                     'body'   => $response->body()
                 ]);
@@ -368,10 +374,19 @@ class AuthController extends BaseController
                     'url' => $webhookUrl,
                     'username' => $validated['user_id']
                 ]);
+                Log::channel('webhook')->error('Webhook call failed', [
+                    'error'    => $e->getMessage(),
+                    'url'      => $webhookUrl,
+                    'username' => $validated['user_id']
+                ]);
             }
 
             Log::channel('registration')->info('Registration successful', [
                 'username' => $validated['user_id'],
+                'server_flg' => $server_flg
+            ]);
+            Log::channel('webhook')->info('Registration flow finished', [
+                'username'   => $validated['user_id'],
                 'server_flg' => $server_flg
             ]);
 
