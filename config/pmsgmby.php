@@ -18,6 +18,7 @@ return [
             '43.205.168.112',   // UAT
             '13.232.73.132',    // Production
             '175.100.144.138',  // Avion Software Technologies (testing/support)
+            '3.108.93.60',
         ],
         explode(',', env('PMSG_ALLOWED_IPS', ''))
     )),
