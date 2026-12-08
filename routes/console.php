@@ -31,9 +31,9 @@ Schedule::command('telemetry:process-raw')->everyFiveMinutes()->runInBackground(
 // + final day value before 23:55 IST (Spec 7/9.2).
 // solar:fetch-byday must run first so oem_daily_generation gets fresh Aotai data.
 Schedule::command('solar:fetch-byday')->cron('0 12,22 * * *')->runInBackground()->withoutOverlapping();
-Schedule::command('pmsgmby:sync --days=1 --gen-only')->everyFiveMinutes()->between('06:00', '23:55')->runInBackground()->withoutOverlapping();
-Schedule::command('pmsgmby:sync --devices-only')->hourly()->between('06:00', '23:00')->runInBackground()->withoutOverlapping();
-Schedule::command('pmsgmby:sync --days=2')->cron('50 23 * * *')->runInBackground()->withoutOverlapping();
+Schedule::command('pmsgmby:sync --days=1 --gen-only --flags=1')->everyFiveMinutes()->between('06:00', '23:55')->runInBackground()->withoutOverlapping();
+Schedule::command('pmsgmby:sync --devices-only --flags=1')->hourly()->between('06:00', '23:00')->runInBackground()->withoutOverlapping();
+Schedule::command('pmsgmby:sync --days=2 --flags=1')->cron('50 23 * * *')->runInBackground()->withoutOverlapping();
 // Schedule::command('plantInfo:cron')->cron('10,40 8-19 * * *')->runInBackground()->withoutOverlapping();
 // Schedule::command('faults:sync')->cron('20,50 8-19 * * *')->runInBackground()->withoutOverlapping();
 //Schedule::command('test:cron')->everyMinute();
