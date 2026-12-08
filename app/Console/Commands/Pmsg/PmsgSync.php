@@ -240,6 +240,10 @@ class PmsgSync extends Command
 
             if ($collectorMap->isNotEmpty()) {
                 DB::table('telemetry_daily_tkwh')
+                    ->where(function ($q) use ($userMap, $collectorMap) {
+                        $q->whereIn('user_id', $userMap->keys())
+                            ->orWhereIn('collector_id', $collectorMap->keys());
+                    })
                     ->whereBetween('record_date', [$fromStr, $toStr])
                     ->orderBy('id')
                     ->lazyById(1000)
