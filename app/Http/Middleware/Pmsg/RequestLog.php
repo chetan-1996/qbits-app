@@ -26,7 +26,9 @@ class RequestLog
 
             OemApiRequestLog::create([
                 'request_id'  => (string) $request->header('X-Request-ID', ''),
-                'ip'          => (string) ($request->header('CF-Connecting-IP') ?: $request->ip()),
+                'ip'          => (string) (trim((string) $request->header('X-Forwarded-For')) !== ''
+                    ? trim(explode(',', (string) $request->header('X-Forwarded-For'))[0])
+                    : ($request->header('CF-Connecting-IP') ?: $request->ip())),
                 'method'      => $request->method(),
                 'endpoint'    => '/' . ltrim($request->path(), '/'),
                 'http_status' => $response->getStatusCode(),

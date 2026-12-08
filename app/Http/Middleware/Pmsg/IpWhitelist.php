@@ -20,12 +20,15 @@ class IpWhitelist
             return $next($request);
         }
 
-        // Behind Cloudflare the socket IP is a CF edge IP; the real client
-        // IP arrives in the CF-Connecting-IP header.
-        $ip = $request->header('CF-Connecting-IP') ?: $request->ip();
+        // Behind Cloudflare/proxy layers the socket IP is an edge IP; the
+        // original client IP is the first X-Forwarded-For entry.
+        $xff = trim((string) $request->header('X-Forwarded-For'));
+        $ip = $xff !== ''
+            ? trim(explode(',', $xff)[0])
+            : ($request->header('CF-Connecting-IP') ?: $request->ip());
 
         if (!in_array($ip, config('pmsgmby.allowed_ips', []), true)) {
-            Log::channel('pmsg')->warning('PMSG IP rejected', ['ip' => $ip, 'xff' => $request->header('X-Forwarded-For')]);
+            Log::channel('pmsg')->warning('PMSG IP rejected', ['ip' => $ip, 'xff' => $xff]);
             return Responder::failure($request, PmsgCode::IP_NOT_AUTHORIZED);
         }
 
