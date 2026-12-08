@@ -90,12 +90,19 @@ class DailyGenerationController extends PmsgBaseController
             ->groupBy('normalized_serial')
             ->map(fn ($list) => $list->keyBy(fn ($r) => $r->date->toDateString()));
 
-        // Lifetime energy: sum of all daily values up to toDate, per serial
-        $lifetime = OemDailyGeneration::whereIn('normalized_serial', array_filter($normalized))
+        // Lifetime energy: latest stored lifetime_kwh up to toDate, per serial
+        $latestDates = OemDailyGeneration::whereIn('normalized_serial', array_filter($normalized))
             ->where('date', '<=', $to->toDateString())
-            ->selectRaw('normalized_serial, SUM(energy_kwh) as total')
-            ->groupBy('normalized_serial')
-            ->pluck('total', 'normalized_serial');
+            ->whereNotNull('lifetime_kwh')
+            ->selectRaw('normalized_serial, MAX(date) AS d')
+            ->groupBy('normalized_serial');
+
+        $lifetime = OemDailyGeneration::query()
+            ->joinSub($latestDates, 'l', function ($j) {
+                $j->on('oem_daily_generation.normalized_serial', '=', 'l.normalized_serial')
+                    ->on('oem_daily_generation.date', '=', 'l.d');
+            })
+            ->pluck('oem_daily_generation.lifetime_kwh', 'oem_daily_generation.normalized_serial');
 
         $dates = [];
         for ($d = $from->copy(); $d->lte($to); $d->addDay()) {
