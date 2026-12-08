@@ -19,6 +19,7 @@ return [
             '13.232.73.132',    // Production
             '175.100.144.138',  // Avion Software Technologies (testing/support)
             '3.108.93.60',      // own UAT server (AWS static IP)
+            '110.226.115.16',   // office testing IP
         ],
         explode(',', env('PMSG_ALLOWED_IPS', ''))
     )),
