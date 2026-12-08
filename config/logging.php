@@ -88,6 +88,14 @@ return [
             'replace_placeholders' => true,
         ],
 
+        // PMSG OEM API IP-whitelist debugging — temporary, remove after UAT.
+        'pmsg' => [
+            'driver' => 'single',
+            'path' => storage_path('logs/pmsg.log'),
+            'level' => 'debug',
+            'replace_placeholders' => true,
+        ],
+
         'slack' => [
             'driver' => 'slack',
             'url' => env('LOG_SLACK_WEBHOOK_URL'),

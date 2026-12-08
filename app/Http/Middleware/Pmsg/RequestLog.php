@@ -26,7 +26,7 @@ class RequestLog
 
             OemApiRequestLog::create([
                 'request_id'  => (string) $request->header('X-Request-ID', ''),
-                'ip'          => (string) $request->ip(),
+                'ip'          => (string) ($request->header('CF-Connecting-IP') ?: $request->ip()),
                 'method'      => $request->method(),
                 'endpoint'    => '/' . ltrim($request->path(), '/'),
                 'http_status' => $response->getStatusCode(),
