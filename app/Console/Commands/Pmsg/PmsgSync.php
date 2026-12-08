@@ -235,20 +235,27 @@ class PmsgSync extends Command
                 ->pluck('normalized_serial')
                 ->mapWithKeys(fn ($s) => [$s => $s]); // flag=1 serial IS the collector IMEI
             $userMap = OemDevice::where('server_flag', 1)->pluck('normalized_serial', 'client_id');
+            $etotMap = DB::table('plant_infos')->whereIn('user_id', $userMap->keys())
+                ->pluck('etot', 'user_id');
 
             if ($collectorMap->isNotEmpty()) {
                 DB::table('telemetry_daily_tkwh')
                     ->whereBetween('record_date', [$fromStr, $toStr])
                     ->orderBy('id')
                     ->lazyById(1000)
-                    ->each(function ($r) use (&$rows, $collectorMap, $userMap) {
+                    ->each(function ($r) use (&$rows, $collectorMap, $userMap, $etotMap) {
                         $serial = $collectorMap[OemDevice::normalizeSerial($r->collector_id)]
                             ?? $userMap[$r->user_id]
                             ?? null;
                         if (!$serial) {
                             return;
                         }
-                        $this->upsertDay($serial, $r->record_date, $r->tkwh !== null ? (float) $r->tkwh : null);
+                        $this->upsertDay(
+                            $serial,
+                            $r->record_date,
+                            $r->tkwh !== null ? (float) $r->tkwh : null,
+                            isset($etotMap[$r->user_id]) ? (float) $etotMap[$r->user_id] : null
+                        );
                         $rows++;
                     });
             }
@@ -260,10 +267,15 @@ class PmsgSync extends Command
         if ($plantSerials->isNotEmpty()) {
             $plantMap = DB::table('plant_infos')
                 ->whereIn('user_id', $plantSerials->keys())
-                ->select('plant_no', 'user_id')
+                ->select('plant_no', 'user_id', 'etot')
                 ->get()
-                ->mapWithKeys(fn ($p) => [$p->plant_no => $plantSerials[$p->user_id] ?? null])
-                ->filter();
+                ->mapWithKeys(fn ($p) => [
+                    $p->plant_no => [
+                        'serial' => $plantSerials[$p->user_id] ?? null,
+                        'etot'   => $p->etot !== null ? (float) $p->etot : null,
+                    ],
+                ])
+                ->filter(fn ($v) => $v['serial'] !== null);
 
             if ($plantMap->isNotEmpty()) {
                 DB::table('solar_power_logs')
@@ -272,7 +284,12 @@ class PmsgSync extends Command
                     ->orderBy('id')
                     ->lazyById(1000)
                     ->each(function ($r) use (&$rows, $plantMap) {
-                        $this->upsertDay($plantMap[$r->plant_id], $r->record_date, $r->eday !== null ? (float) $r->eday : null);
+                        $this->upsertDay(
+                            $plantMap[$r->plant_id]['serial'],
+                            $r->record_date,
+                            $r->eday !== null ? (float) $r->eday : null,
+                            $plantMap[$r->plant_id]['etot']
+                        );
                         $rows++;
                     });
             }
@@ -281,15 +298,16 @@ class PmsgSync extends Command
         return $rows;
     }
 
-    private function upsertDay(string $serial, string $date, ?float $kwh): void
+    private function upsertDay(string $serial, string $date, ?float $kwh, ?float $etot = null): void
     {
         DB::table('oem_daily_generation')->updateOrInsert(
             ['normalized_serial' => $serial, 'date' => $date],
             [
-                'energy_kwh'  => $kwh !== null ? round($kwh, 3) : null,
-                'data_status' => $kwh !== null ? 'ACTUAL' : 'NO_DATA',
-                'updated_at'  => now(),
-                'created_at'  => now(),
+                'energy_kwh'   => $kwh !== null ? round($kwh, 3) : null,
+                'lifetime_kwh' => $etot !== null ? round($etot, 3) : null,
+                'data_status'  => $kwh !== null ? 'ACTUAL' : 'NO_DATA',
+                'updated_at'   => now(),
+                'created_at'   => now(),
             ]
         );
     }
