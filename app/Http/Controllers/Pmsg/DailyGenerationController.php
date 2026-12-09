@@ -86,7 +86,7 @@ class DailyGenerationController extends PmsgBaseController
         // One query for the whole range — Section 9.3 (no pagination)
         $rows = OemDailyGeneration::whereIn('normalized_serial', array_filter($normalized))
             ->whereBetween('date', [$from->toDateString(), $to->toDateString()])
-            ->get()
+            ->get(['normalized_serial', 'date', 'energy_kwh', 'data_status'])
             ->groupBy('normalized_serial')
             ->map(fn ($list) => $list->keyBy(fn ($r) => $r->date->toDateString()));
 
