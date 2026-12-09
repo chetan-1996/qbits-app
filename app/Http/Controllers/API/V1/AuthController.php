@@ -22,7 +22,7 @@ class AuthController extends BaseController
      * when wifi_serial_number matches one of these.
      */
     private const TP_LINK_SERIALS = [
-        'I30000231157698389',
+        'I30000231157698389','E50000281674611196','E50000281682770925','E50000281686782559','E50000281690556457','E50000281694922971'
     ];
 
     public function generateCode()
