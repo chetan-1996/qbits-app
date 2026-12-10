@@ -503,8 +503,8 @@ class PlantInfoController extends BaseController
     public function frontendShow($id)
     {
         // $plant = PlantInfo::find($id);
-
-        $plant = PlantInfo::where('plant_no',$id)->first();
+        $user = Auth::user();
+        $plant = PlantInfo::where('plant_no',$id)->where('atun', $user->id)->first();
 
         if (!$plant) {
             return $this->sendError('Plant not found', [], 400);
