@@ -504,7 +504,7 @@ class PlantInfoController extends BaseController
     {
         // $plant = PlantInfo::find($id);
         $user = Auth::user();
-        $plant = PlantInfo::where('plant_no',$id)->where('atun', $user->id)->first();
+        $plant = PlantInfo::where('plant_no',$id)->where('atun', $user->username)->first();
 
         if (!$plant) {
             return $this->sendError('Plant not found', [], 400);
