@@ -113,8 +113,18 @@ class InverterController extends BaseController
 
     public function frontend_inverter_data(Request $request)
     {
+        $user = Auth::user();
+
+        $companyId = [$user->id];
+        if ($user->user_flag == 1 && !is_null($user->qbits_company_code) && $user->qbits_company_code !== '') {
+            $companyId = Client::where('qbits_company_code', $user->qbits_company_code)
+                    ->pluck('id')
+                    ->all();
+        }
+
         $rows = DB::table('inverter_details')
             ->where('inverterId', $request->inverterId)
+            ->whereIn('user_id', $companyId)
             ->orderBy('inverterId')
             ->get();
 
