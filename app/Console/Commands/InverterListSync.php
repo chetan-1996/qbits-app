@@ -20,6 +20,7 @@ class InverterListSync extends Command
     public function handle()
     {
         DB::table('clients')
+            ->where('server_flag', 0)
             ->select('id', 'username', 'password')
             ->orderBy('id')
             ->chunkById(50, function ($clients) {
@@ -35,7 +36,7 @@ class InverterListSync extends Command
                         'Content-Type' => 'application/x-www-form-urlencoded',
                     ];
 
-                    $loginResponse = Http::withOptions(['verify' => false])
+                    $loginResponse = Http::withOptions(['verify' => false, 'timeout' => 10])
                         ->withHeaders($loginHeaders)
                         ->asForm()
                         ->post('https://www.aotaisolarcloud.com/solarweb/api/login', [
@@ -70,7 +71,7 @@ class InverterListSync extends Command
 
                         $url = 'https://www.aotaisolarcloud.com/solarweb/api/inverterInfo/getByPlantId';
 
-                        $response = Http::withOptions(['verify' => false])
+                        $response = Http::withOptions(['verify' => false, 'timeout' => 10])
                             ->withHeaders($headers)
                             ->get($url, [
                                 'plantid' => $plantNo
@@ -112,9 +113,30 @@ class InverterListSync extends Command
                                 'user_id'           => $client->id,
                                 'atun'              => $client->username,
                                 'atpd'              => $client->password,
+                                'server_flag'       => 0,
                                 'created_at'        => now(),
                                 'updated_at'        => now(),
                             ];
+                        }
+
+                        /**
+                         * Guard: an Aotai id must never overwrite a row that
+                         * belongs to a dongle (server_flag=1) or TP-Link (=2)
+                         * device — the auto-increment id space can collide.
+                         */
+                        $skipIds = DB::table('inverters')
+                            ->whereIn('id', array_column($batch, 'id'))
+                            ->where('server_flag', '!=', 0)
+                            ->pluck('id')->all();
+                        if ($skipIds) {
+                            $batch = array_values(array_filter(
+                                $batch,
+                                fn ($r) => !in_array($r['id'], $skipIds)
+                            ));
+                            Log::warning('Inverter sync: skipped id collision with non-Aotai rows', ['ids' => $skipIds]);
+                        }
+                        if (empty($batch)) {
+                            continue;
                         }
 
                         /** UPSERT — NO DUPLICATES **/
@@ -132,7 +154,7 @@ class InverterListSync extends Command
 
                         $url = 'https://www.aotaisolarcloud.com/solarweb/api/inverterDatas/getByPlantId';
 
-                        $response_data = Http::withOptions(['verify' => false])
+                        $response_data = Http::withOptions(['verify' => false, 'timeout' => 10])
                             ->withHeaders($headers)
                             ->get($url, [
                                 'plantid' => $plantNo
@@ -255,16 +277,38 @@ class InverterListSync extends Command
                                 'user_id'            => $client->id,
                                 'atun'               => $client->username,
                                 'atpd'               => $client->password,
+                                'server_flag'        => 0,
 
                                 'created_at'         => now(),
                                 'updated_at'         => now(),
                             ];
                         }
-                            DB::table('inverter_details')->upsert(
+
+                        // Same collision guard as inverters — never overwrite
+                        // a row owned by a dongle (flag=1) / TP-Link (flag=2).
+                        $skipDetailIds = DB::table('inverter_details')
+                            ->whereIn('inverterId', array_column($detailsBatch, 'inverterId'))
+                            ->where('server_flag', '!=', 0)
+                            ->pluck('inverterId')->all();
+                        if ($skipDetailIds) {
+                            $detailsBatch = array_values(array_filter(
                                 $detailsBatch,
-                                ['inverterId', 'created_at'], // primary key, prevents duplicates
-                                array_keys($detailsBatch[0]) // update all keys on conflict
-                            );
+                                fn ($r) => !in_array($r['inverterId'], $skipDetailIds)
+                            ));
+                            Log::warning('Inverter details sync: skipped id collision with non-Aotai rows', ['ids' => $skipDetailIds]);
+                        }
+                        if (empty($detailsBatch)) {
+                            continue;
+                        }
+
+                        DB::table('inverter_details')->upsert(
+                            $detailsBatch,
+                            ['inverterId'],
+                            array_values(array_diff(
+                                array_keys($detailsBatch[0]),
+                                ['inverterId', 'created_at', 'server_flag'] // never touch PK/flag/created_at on update
+                            ))
+                        );
 
                         // Log::info("Synced " . json_encode($inverter_data) . " inverters plant {$plantNo}");
                     }
