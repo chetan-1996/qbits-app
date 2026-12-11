@@ -60,8 +60,9 @@ class Inverter extends Model
      */
     public function latestDetail()
 {
-    return $this->hasOne(InverterDetail::class, 'inverterId', 'id')
-        ->ofMany('recordTime', 'max'); // ✅ NOT latestOfMany
+    // inverter_details.inverterId is the PRIMARY KEY — one snapshot row per
+    // inverter, so a plain hasOne join is enough (no MAX() subquery needed).
+    return $this->hasOne(InverterDetail::class, 'inverterId', 'id');
 }
 
     /**

@@ -125,13 +125,22 @@ class InverterController extends BaseController
 
     public function frontend_inverter_data_details(Request $request)
     {
+        $user = Auth::user();
+
+        $companyId = [$user->id];
+        if ($user->user_flag == 1 && !is_null($user->qbits_company_code) && $user->qbits_company_code !== '') {
+            $companyId = Client::where('qbits_company_code', $user->qbits_company_code)
+                    ->pluck('id')
+                    ->all();
+        }
+
         $rows = Inverter::
-        // with('latestDetail')
             with([
                 'latestDetail',
                 'plant:id,plant_name,plant_no,country,city,plantstate,capacity,acpower,eday,etot,kpi,month_power,year_power'
             ])
             ->where('plant_id', $request->plantId)
+            ->whereIn('user_id', $companyId)
             ->get();
 
         return $this->sendResponse([
