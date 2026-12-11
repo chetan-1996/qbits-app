@@ -33,19 +33,19 @@ class ProcessTelemetryRaw implements ShouldQueue
         $logRecords = [];
 
         $plantId = DB::table('plant_infos')
-            ->where('server_flag', 1)
+            // ->where('server_flag', 1)
             ->where('atun', $this->client?->username ?? '')
             ->value('id');
 
         $inverterIds = DB::table('inverters')
-            ->where('server_flag', 1)
-            ->where('atun', $this->client?->username ?? '')
+            // ->where('server_flag', 1)
+            // ->where('atun', $this->client?->username ?? '')
             ->where('plant_id', $plantId)
             ->value('id');
 
         // Fetch current month/year tracking values once per batch run
         $plantInfo = DB::table('plant_infos')
-            ->where('server_flag', 1)
+            // ->where('server_flag', 1)
             ->where('atun', $this->client?->username ?? '')
             ->select('month_power', 'year_power', 'current_month', 'current_year', 'last_tkwh')
             ->first();
@@ -163,7 +163,8 @@ class ProcessTelemetryRaw implements ShouldQueue
                     } 
                     // ----------------------------------------
 
-                    DB::table('plant_infos')->where('server_flag', 1)->where('atun', $this->client?->username ?? '')->update([
+                    // DB::table('plant_infos')->where('server_flag', 1)->where('atun', $this->client?->username ?? '')->update([
+                    DB::table('plant_infos')->where('atun', $this->client?->username ?? '')->update([
                         'eday' => $tkwh,
                         'etot' => $lkwh,
                         'capacity' => $inverterTypeNumeric,
