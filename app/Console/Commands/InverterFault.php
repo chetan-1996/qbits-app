@@ -61,7 +61,7 @@ class InverterFault extends Command
                         'Content-Type'  => 'application/x-www-form-urlencoded',
                     ];
                     $loginData = ['atun' => $user->username, 'atpd' => $user->password];
-                    $response_login = Http::withOptions(['verify' => false])->withHeaders($headers)
+                    $response_login = Http::withOptions(['verify' => false, 'timeout' => 10])->withHeaders($headers)
                         ->asForm()
                         ->post('https://www.aotaisolarcloud.com/solarweb/api/login', $loginData);
 
@@ -83,7 +83,7 @@ class InverterFault extends Command
                         $url = "http://www.aotaisolarcloud.com/solarweb/inverterWarn/getWarnByDateTime?"
                             . "iid=0&date={$cur_date}&time={$cur_time}&page=0&pageSize=500&atun={$user->username}&atpd={$user->password}";
 
-                        $response = Http::withOptions(['verify' => false])->withHeaders($headers)->get($url);
+                        $response = Http::withOptions(['verify' => false, 'timeout' => 10])->withHeaders($headers)->get($url);
 
                         // For demonstration, assume $response is parsed into array $data.
                         $data = $response['list'] ?? [];

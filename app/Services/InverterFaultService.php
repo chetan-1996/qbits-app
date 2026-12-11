@@ -23,7 +23,8 @@ class InverterFaultService
                     foreach ($plants as $plant) {
 
                         $response = Http::withOptions([
-                            'verify' => false
+                            'verify'  => false,
+                            'timeout' => 10,
                         ])->get($this->url, [
                             'page' => 0,
                             'pid'  => $plant->plant_no,
