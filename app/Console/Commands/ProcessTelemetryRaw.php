@@ -26,6 +26,7 @@ class ProcessTelemetryRaw extends Command
             $this->info("Processing collector: {$specificCollector}");
 
             $client = DB::table('clients')
+                ->where('server_flag', 1)
                 ->where('collector', $specificCollector)
                 ->select('id', 'collector', 'company_name', 'username', 'password', 'inverter_type', 'plant_name','gmt')
                 ->first();
