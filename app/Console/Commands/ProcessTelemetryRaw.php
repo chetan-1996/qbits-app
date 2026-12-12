@@ -65,7 +65,7 @@ class ProcessTelemetryRaw extends Command
                 continue;
             }
 
-            ProcessTelemetryRawJob::dispatch($client->collector, $client, $batchSize);
+            ProcessTelemetryRawJob::dispatch($client->collector, $client, $batchSize)->onQueue('telemetryraw');
             $this->info("  Dispatched job for {$client->company_name} ({$client->collector}) — {$pending} pending records.");
         }
 
