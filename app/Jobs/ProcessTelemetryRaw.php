@@ -95,6 +95,9 @@ class ProcessTelemetryRaw implements ShouldQueue
                         'created_at'  => now(),
                         'updated_at'  => now(),
                     ];
+                    if (count($logRecords) > 5) {
+                        array_shift($logRecords); // keep only the last few for the summary log
+                    }
  
                     $processedIds[] = $record->id;
 
@@ -163,19 +166,6 @@ class ProcessTelemetryRaw implements ShouldQueue
                     } 
                     // ----------------------------------------
 
-                    // DB::table('plant_infos')->where('server_flag', 1)->where('atun', $this->client?->username ?? '')->update([
-                    DB::table('plant_infos')->where('atun', $this->client?->username ?? '')->update([
-                        'eday' => $tkwh,
-                        'etot' => $lkwh,
-                        'capacity' => $inverterTypeNumeric,
-                        'acpower' => $powClean,
-                        'month_power' => $monthPower,
-                        'year_power'  => $yearPower,
-                        'current_month' => $currentMonth,
-                        'current_year'  => $currentYear,
-                        'last_tkwh'     => $lastTkwh,
-                    ]);
-
                     if(!$inverterIds){
                         $inverterdata = [
                             'inverter_no' => 1,
@@ -192,57 +182,16 @@ class ProcessTelemetryRaw implements ShouldQueue
                             'server_flag' => 1,
                         ];
                         $inverterIds = \DB::table('inverters')->insertGetId($inverterdata);
-                        Log::info('inverters_chetan', ['result' => $inverterdata]);
+                        // Log::info('inverters_chetan', ['result' => $inverterdata]);
 
                     }
-                    $a = DB::table('inverter_details')->updateOrInsert(
-                        [
-                            'inverterId' => $inverterIds
-                        ],
-                        [
-                            'recordTime'        => $payload['TIMESTAMP'] ?? null,
-                            'recordDate' => isset($payload['TIMESTAMP'])? date('Y-m-d', strtotime($payload['TIMESTAMP'])): null,
-                            'inverterState'     => 1,
-                            'acVoltage'       => $payload['IS-1-0---RPHV'] ?? null,
-                            'acFrequency'     => $payload['IS-1-0---FREQ'] ?? null,
-                            'acMomentaryPower'     => $powClean,
-                            'dayPowerLower'     => $tkwh,
-                            'totalPowerLower'  => $lkwh,
-                            'plantId' => $plantId,
-                            'temperature'       => $payload['IS-1-0---TEMP'] ?? null,
-                            'user_id'       => $this->client?->id ?? 0,
-                            'atun'       => $this->client?->username ?? '',
-                            'atpd'       => $this->client?->password ?? '',
-                            'server_flag'       => 1,
-                            'updated_at'        => now(),
-                            'created_at'        => now(), // Only used on insert
-                        ]
-                    );
-                    Log::info('inverter_details', ['result' => $a]);
 
-                    $b = DB::table('inverter_status')->updateOrInsert(
-                        [
-                            'user_id' => $this->client?->id ?? 0
-                        ],
-                        [
-                            'all_plant'        => 1,
-                            'normal_plant' => 1,
-                            'alarm_plant' => 0,
-                            'offline_plant' => 0,
-                            'atun'       => $this->client?->username ?? '',
-                            'atpd'       => $this->client?->password ?? '',
-                            'updated_at'        => now(),
-                            'created_at'        => now(),
-                            'power'     => $powClean,
-                            'capacity'     => $inverterTypeNumeric,
-                            'day_power'     => $tkwh,
-                            'month_power'     => $monthPower,
-                            'total_power'     => $lkwh,
-                            'server_flag'       => 1,
-                            'user_id'       => $this->client?->id ?? 0,
-                        ]
-                    );
-                    Log::info('inverter_status', ['result' => $b]);
+                    // keep latest values for the batch-end single upserts
+                    $lastPayload = $payload;
+                    $lastPowClean = $powClean;
+                    $lastTkwhVal = $tkwh;
+                    $lastLkwh = $lkwh;
+                    $lastTypeNumeric = $inverterTypeNumeric;
 
                 } catch (\Throwable $e) {
                     $failed++;
@@ -282,17 +231,78 @@ class ProcessTelemetryRaw implements ShouldQueue
                     ->update(['processed_at' => now()]);
             }
 
+            // Batch-end state writes — one UPDATE per table per batch
+            // instead of one per record (was ~5 queries/record → OOM risk).
+            if (isset($lastPayload)) {
+                DB::table('plant_infos')->where('atun', $this->client?->username ?? '')->update([
+                    'eday' => $lastTkwhVal,
+                    'etot' => $lastLkwh,
+                    'capacity' => $lastTypeNumeric,
+                    'acpower' => $lastPowClean,
+                    'month_power' => $monthPower,
+                    'year_power'  => $yearPower,
+                    'current_month' => $currentMonth,
+                    'current_year'  => $currentYear,
+                    'last_tkwh'     => $lastTkwh,
+                ]);
+
+                if ($inverterIds) {
+                    DB::table('inverter_details')->updateOrInsert(
+                        ['inverterId' => $inverterIds],
+                        [
+                            'recordTime'        => $lastPayload['TIMESTAMP'] ?? null,
+                            'recordDate'        => isset($lastPayload['TIMESTAMP']) ? date('Y-m-d', strtotime($lastPayload['TIMESTAMP'])) : null,
+                            'inverterState'     => 1,
+                            'acVoltage'         => $lastPayload['IS-1-0---RPHV'] ?? null,
+                            'acFrequency'       => $lastPayload['IS-1-0---FREQ'] ?? null,
+                            'acMomentaryPower'  => $lastPowClean,
+                            'dayPowerLower'     => $lastTkwhVal,
+                            'totalPowerLower'   => $lastLkwh,
+                            'plantId'           => $plantId,
+                            'temperature'       => $lastPayload['IS-1-0---TEMP'] ?? null,
+                            'user_id'           => $this->client?->id ?? 0,
+                            'atun'              => $this->client?->username ?? '',
+                            'atpd'              => $this->client?->password ?? '',
+                            'server_flag'       => 1,
+                            'updated_at'        => now(),
+                            'created_at'        => now(),
+                        ]
+                    );
+                }
+
+                DB::table('inverter_status')->updateOrInsert(
+                    ['user_id' => $this->client?->id ?? 0],
+                    [
+                        'all_plant'      => 1,
+                        'normal_plant'   => 1,
+                        'alarm_plant'    => 0,
+                        'offline_plant'  => 0,
+                        'atun'           => $this->client?->username ?? '',
+                        'atpd'           => $this->client?->password ?? '',
+                        'updated_at'     => now(),
+                        'created_at'     => now(),
+                        'power'          => $lastPowClean,
+                        'capacity'       => $lastTypeNumeric,
+                        'day_power'      => $lastTkwhVal,
+                        'month_power'    => $monthPower,
+                        'total_power'    => $lastLkwh,
+                        'server_flag'    => 1,
+                        'user_id'        => $this->client?->id ?? 0,
+                    ]
+                );
+            }
+
             $processed += count($processedIds);
 
         } while ($records->count() === $this->batchSize);
 
-        Log::info('Telemetry raw processed', [
-            'collector_id' => $this->collectorId,
-            'client'       => $this->client?->company_name ?? $this->client?->plant_name ?? 'N/A',
-            'processed'    => $processed,
-            "data" => $logRecords,
-            'failed'       => $failed,
-        ]);
+        // Log::info('Telemetry raw processed', [
+        //     'collector_id' => $this->collectorId,
+        //     'client'       => $this->client?->company_name ?? $this->client?->plant_name ?? 'N/A',
+        //     'processed'    => $processed,
+        //     'sample'       => array_slice($logRecords, -5),
+        //     'failed'       => $failed,
+        // ]);
     }
 
     public function failed(\Throwable $e): void
