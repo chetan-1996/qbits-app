@@ -42,7 +42,7 @@ class DailyGenerationController extends PmsgBaseController
             ]);
         }
 
-        $serials = array_values($body['inverterSerialNumbers']);
+        $serials = array_values(array_unique($body['inverterSerialNumbers']));
 
         if (count($serials) === 0) {
             return Responder::failure($request, PmsgCode::FIELD_MISSING, null, [
@@ -79,6 +79,7 @@ class DailyGenerationController extends PmsgBaseController
 
         // Resolve submitted serials (as submitted, in order) → normalized → device
         $normalized = array_map(fn ($s) => OemDevice::normalizeSerial(is_string($s) ? $s : ''), $serials);
+
         $devices = OemDevice::whereIn('normalized_serial', array_filter($normalized))
             ->get()
             ->keyBy('normalized_serial');
