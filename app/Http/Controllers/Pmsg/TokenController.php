@@ -54,10 +54,7 @@ class TokenController extends PmsgBaseController
 
         // requestTimestamp within ±5 minutes — PMSG-1104
         $ts = isset($body['requestTimestamp']) ? strtotime((string) $body['requestTimestamp']) : false;
-        if ($ts === false) {
-            return Responder::failure($request, PmsgCode::TIMESTAMP_WINDOW, 'requestTimestamp is required');
-        }
-        if (abs(time() - $ts) > 300) {
+        if ($ts === false || abs(time() - $ts) > 300) {
             return Responder::failure($request, PmsgCode::TIMESTAMP_WINDOW);
         }
 
