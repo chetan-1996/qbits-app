@@ -28,11 +28,11 @@ class TokenController extends PmsgBaseController
 
         $body = $this->decodedBody($request);
 
-        // Mandatory fields — PMSG-1202 (requestTimestamp handled below with PMSG-1104)
+        // Mandatory fields — PMSG-1202
         $missing = [];
-        foreach (['clientId', 'clientSecret'] as $field) {
+        foreach (['clientId', 'clientSecret', 'requestTimestamp'] as $field) {
             if (!isset($body[$field]) || $body[$field] === '') {
-                $missing[] = ['field' => $field, 'code' => PmsgCode::FIELD_MISSING, 'message' => "{$field} field is required"];
+                $missing[] = ['field' => $field, 'code' => PmsgCode::FIELD_MISSING, 'message' => "{$field} is required"];
             }
         }
         if ($missing) {
@@ -55,7 +55,7 @@ class TokenController extends PmsgBaseController
         // requestTimestamp within ±5 minutes — PMSG-1104
         $ts = isset($body['requestTimestamp']) ? strtotime((string) $body['requestTimestamp']) : false;
         if ($ts === false) {
-            return Responder::failure($request, PmsgCode::TIMESTAMP_WINDOW, 'requestTimestamp field is required');
+            return Responder::failure($request, PmsgCode::TIMESTAMP_WINDOW, 'requestTimestamp is required');
         }
         if (abs(time() - $ts) > 300) {
             return Responder::failure($request, PmsgCode::TIMESTAMP_WINDOW);
