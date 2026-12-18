@@ -36,8 +36,8 @@ class DeviceVerifyController extends PmsgBaseController
             return Responder::failure($request, PmsgCode::INVALID_FIELD_VALUE, null, $typeErrors);
         }
 
-        $gateways  = array_values($body['gatewaySerialNumbers'] ?? []);
-        $inverters = array_values($body['inverterSerialNumbers'] ?? []);
+        $gateways  = array_values(array_unique($body['gatewaySerialNumbers'] ?? []));
+        $inverters = array_values(array_unique($body['inverterSerialNumbers'] ?? []));
 
         // At least one non-empty list required — PMSG-1202
         if (count($gateways) === 0 && count($inverters) === 0) {
