@@ -40,7 +40,7 @@ class InverterDailyGeneration extends Command
         /* ---------------- STREAM USERS ---------------- */
 
         DB::table('clients')
-            // ->whereIn('id', [32])
+            ->whereIn('id', [32])
         //    ->whereIn('id', [603,606])
             ->where('server_flag', 0)
             ->where('daily_generation_report_flag', 1)
@@ -145,35 +145,64 @@ class InverterDailyGeneration extends Command
 
             /* ---------- WHATSAPP ---------- */
 
+            // OLD API (app.11za.in) — kept for reference, replaced by quickestimate whatsapp-cloud API
+            // $waResponse = $waClient->post(
+            //     'https://app.11za.in/apis/template/sendTemplate',
+            //     [
+            //         'authToken'      => "U2FsdGVkX19F1SxG2t/SCM6FZsYxNRogvfHM9vr7dDjh8drxCK+CiQyv/Y/fSiJ/VKsIOqARcT7mnU0xN3jHlQa/1OFlrCw0gntC4xsUlo3ljR6rqW7bncim8YbGunV6PykJr6/qnpgi53swkm54cdDqXWvsUAea/eKtSgQpUpqL5nybHLepdP3rPyNRWXMA",
+            //         'name'           => $user->username,
+            //         'sendto'         => $user->phone,
+            //         'originWebsite'  => 'https://qbitsenergy.com/',
+            //         'templateName'   => 'qbits_daily_generation_reports',
+            //         'language'       => 'en',
+            //         "buttonValue"    => "",
+            //         "headerdata"     => "",
+            //         'data'           => [$todayDisplay,$total],
+            //         "tags"           => ""
+            //     ]
+            // );
+            //
+            // if (!$waResponse->ok()) {
+            //     return false;
+            // }
+            //
+            // $waData = $waResponse->json();
+            //
+            // if (
+            //     empty($waData['IsSuccess']) ||
+            //     empty($waData['Data']['messageId'])
+            // ) {
+            //     Log::warning("WA Failed User {$user->id}", $waData);
+            //     return false;
+            // }
+
+            // NEW API (app.quickestimate.co whatsapp-cloud)
             $waResponse = $waClient->post(
-                'https://app.11za.in/apis/template/sendTemplate',
+                'https://app.quickestimate.co/whatsapp-cloud/api/send-template',
                 [
-                    'authToken'      => "U2FsdGVkX19F1SxG2t/SCM6FZsYxNRogvfHM9vr7dDjh8drxCK+CiQyv/Y/fSiJ/VKsIOqARcT7mnU0xN3jHlQa/1OFlrCw0gntC4xsUlo3ljR6rqW7bncim8YbGunV6PykJr6/qnpgi53swkm54cdDqXWvsUAea/eKtSgQpUpqL5nybHLepdP3rPyNRWXMA",
-                    'name'           => $user->username,
-                    'sendto'         => $user->phone,
-                    'originWebsite'  => 'https://qbitsenergy.com/',
-                    'templateName'   => 'qbits_daily_generation_reports',
-                    'language'       => 'en',
-                    "buttonValue"    => "",
-                    "headerdata"     => "",
-                    'data'           => [$todayDisplay,$total],
-                    "tags"           => ""
+                    'authToken'    => 'wa_gNbvIbYNxMeHSCaN6bpdLH3tCSMhUdfPHXOoz19S2EiOZa0l',
+                    'sendto'       => $user->phone,
+                    'templateName' => 'qbits_daily_generation_reports',
+                    'language'     => 'en',
+                    'data'         => [$todayDisplay, "$total"],
                 ]
             );
 
+            // $this->info("WA response for user {$user->id}: " . $waResponse->body());
+
             if (!$waResponse->ok()) {
-                // Log::warning("WA Failed User {$user->id}", [
-                //     'status' => $waResponse->status(),
-                //     'body'   => $waResponse->body(),
-                // ]);
+                Log::warning("WA Failed User {$user->id}", [
+                    'status' => $waResponse->status(),
+                    'body'   => $waResponse->body(),
+                ]);
                 return false;
             }
 
             $waData = $waResponse->json();
 
             if (
-                empty($waData['IsSuccess']) ||
-                empty($waData['Data']['messageId'])
+                empty($waData['success']) ||
+                empty($waData['message_id'])
             ) {
                 Log::warning("WA Failed User {$user->id}", $waData);
                 return false;
@@ -188,7 +217,7 @@ class InverterDailyGeneration extends Command
                 'password'   => $user->password,
                 'phone'      => $user->phone,
                 'eday'       => $total,
-                'message_id' => $waData['Data']['messageId'],
+                'message_id' => $waData['message_id'],
             ]);
 
             /* ---------- WEEKLY SUM ---------- */
