@@ -182,7 +182,7 @@ class InverterDailyGeneration extends Command
                 [
                     'authToken'    => 'wa_gNbvIbYNxMeHSCaN6bpdLH3tCSMhUdfPHXOoz19S2EiOZa0l',
                     'sendto'       => $user->phone,
-                    'templateName' => 'qbits_daily_generation_reports',
+                    'templateName' => 'qbits_daily_generation_report',
                     'language'     => 'en',
                     'data'         => [$todayDisplay, "$total"],
                 ]
